@@ -420,6 +420,10 @@ main{max-width:1380px;margin:0 auto;padding:22px 22px 48px}
   background:#2E2C28;color:#F7F4EE;border-radius:999px;padding:10px 18px;font-size:12.5px;box-shadow:0 16px 34px -16px rgba(0,0,0,.5);animation:toastIn .22s ease both}
 @keyframes toastIn{from{opacity:0;transform:translate(-50%,10px)}to{opacity:1;transform:translate(-50%,0)}}
 .toast button{color:#E8E2D4;font-size:12px;font-weight:600;border-bottom:1px solid rgba(232,226,212,.4);padding-bottom:1px;white-space:nowrap}
+/* ---------- 하단 제작 안내(배포용) ---------- */
+body{padding-bottom:24px}
+.madeby{position:fixed;left:0;right:0;bottom:0;z-index:45;display:flex;align-items:center;justify-content:center;gap:4px;height:24px;font-size:10px;letter-spacing:.04em;color:#9C968B;background:rgba(239,236,230,.84);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border-top:1px solid rgba(44,43,39,.06);pointer-events:none;-webkit-user-select:none;user-select:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 10px}
+.madeby b{font-weight:600;color:#7E786D}
 
 /* ---------- 반응형 ---------- */
 @media (max-width:1080px){
@@ -545,6 +549,8 @@ main{max-width:1380px;margin:0 auto;padding:22px 22px 48px}
 <div id="modal" class="modal" hidden></div>
 <div id="toast" class="toast" hidden></div>
 <input type="file" id="importFile" accept="application/json,.json" hidden>
+
+<div class="madeby"><span>Made by <b>방구석 작업실</b></span><span>·</span><span>브라우저 로컬 저장 전용</span></div>
 
 <script>
 /* ============================================================
@@ -818,10 +824,35 @@ function normalize(o){
   s.books=(Array.isArray(o.books)?o.books:[]).map(nBook);
   return s;
 }
+/* ---------- 첫 방문 기본 책: 방구석 서재 사용설명서 ---------- */
+function seedState(){
+  var N=[
+    {id:'seed-n1',title:'시작하기 & 책 꽂기',date:'',page:'',chapterId:'seed-c1',
+     body:'· 상단 [+ 새 책 추가]를 누르면 책이 왼쪽부터 한 권씩 꽂혀요.\n· 책등을 누르면 책이 앞으로 나오며 펼쳐지고, 책등을 옆으로 끌면 순서가 바뀝니다.\n· 펼친 책의 [표지 · 목차] 탭에서 제목·저자·출판사·날짜·상태와 이 책을 고른 이유를 적어요.\n· 표지 사진을 올리면 자동으로 줄여 저장하고, 사진이 없으면 고른 책등 색으로 매트 표지가 만들어져요.'},
+    {id:'seed-n2',title:'기록 & 책장 넘기기',date:'',page:'',chapterId:'seed-c2',
+     body:'· [목차]에 장을 추가하고 ↑ ↓ 로 순서를 바꿔요. 장을 필사 페이지에 연결하면 장 번호를 눌러 바로 넘어갑니다.\n· [내용] 탭에서 [페이지 추가]로 장을 더하고, 왼쪽 면에 제목·날짜·목차, 오른쪽 면에 필사와 메모를 적어요.\n· 넘기기: [‹ 이전]·[다음 ›] 버튼, 책 모서리 클릭, 키보드 ← →.\n· 상단 스피커 버튼으로 책을 집어올리고 펼칠 때 나는 효과음을 켜고 꺼요.'},
+    {id:'seed-n3',title:'저장 & 백업 안내',date:'',page:'',chapterId:'seed-c3',
+     body:'· 별도 로그인이 없어요. 모든 기록은 이 브라우저(기기)에만 저장됩니다.\n· 기기를 바꾸거나 브라우저를 정리하기 전에는 오른쪽 위 [⋯ → JSON으로 내보내기]로 서재 전체를 파일 하나로 백업해 두세요. 새 기기에서는 [JSON 가져오기]로 그대로 불러옵니다.\n· 이 설명서가 필요 없으면 책을 펼친 뒤 [이 책 서재에서 빼기]를 누르면 돼요.'}
+  ];
+  var C=[
+    {id:'seed-c1',title:'시작하기 & 책 꽂기',page:'',noteId:'seed-n1'},
+    {id:'seed-c2',title:'기록 & 책장 넘기기',page:'',noteId:'seed-n2'},
+    {id:'seed-c3',title:'저장 & 백업 안내',page:'',noteId:'seed-n3'}
+  ];
+  var b=nBook({
+    id:'seed-book', title:'방구석 서재 사용설명서', author:'방구석 작업실', publisher:'방구석 작업실',
+    category:'안내', status:'done', color:'#CBD6CC',
+    reason:'방구석 작업실에서 만든 나만의 작은 독서 기록장입니다. 읽은 책과 문장을 차곡차곡 쌓아 보세요.',
+    chapters:C, notes:N
+  });
+  var s=blankState(); s.books=[b]; return s;
+}
 function load(){
   try{
     var raw=localStorage.getItem(K);
     if(raw){ var o=JSON.parse(raw); if(o&&typeof o==='object') return normalize(o); }
+    /* 처음 방문(저장된 기록이 하나도 없을 때)에만 사용설명서를 꽂는다 */
+    return seedState();
   }catch(e){}
   return blankState();
 }
@@ -1836,6 +1867,8 @@ function debounce(fn,ms){
   return function(){ if(t) clearTimeout(t); t=setTimeout(fn,ms); };
 }
 function init(){
+  /* 처음 꽂아 둔 사용설명서도 바로 저장해 둔다(한 번 지우면 다시 생기지 않게) */
+  if(!S.savedAt){ saveNow(); }
   sfxLoad(); renderSfxBtn();
   /* 첫 사용자 제스처에서 AudioContext 를 깨워 둔다(자동재생 정책) — 이후 hover 에서도 소리가 난다 */
   ["pointerdown","keydown","touchstart"].forEach(function(t){
@@ -1912,6 +1945,7 @@ window.__booknook={
   state:function(){ return S; },
   ui:function(){ return {filter:ui.filter,q:ui.q,openId:ui.openId,tab:ui.tab,noteIdx:ui.noteIdx,pos:ui.pos}; },
   save:saveNow,
+  sample:seedState,          /* 첫 방문 기본 책(사용설명서) 상태 — 확인용 */
   exportJSON:exportJSON,
   importJSON:importJSON,
   render:renderAll,
