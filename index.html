@@ -297,6 +297,8 @@ main{max-width:1380px;margin:0 auto;padding:22px 22px 48px}
 /* 책 page 공통 머리말 */
 .pvhead{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px}
 .pvlbl{font-family:var(--serif);font-size:10.5px;letter-spacing:.22em;color:var(--mute2);text-transform:uppercase}
+/* 필사 페이지 머리글 — 왼쪽은 이 책의 제목(실행 제목) */
+.pvlbl.runtitle{font-size:11px;letter-spacing:.04em;text-transform:none;color:var(--mute);min-width:0;max-width:70%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pvst{display:inline-flex;align-items:center;gap:5px;font-size:10.5px;color:var(--mute);letter-spacing:.02em}
 .pvst .dotx{width:6px;height:6px}
 .pvh{font-family:var(--serif);font-size:19px;font-weight:700;margin:0 0 4px;letter-spacing:.01em}
@@ -577,7 +579,8 @@ var hash=function(s){var h=2166136261;for(var i=0;i<s.length;i++){h^=s.charCodeA
    sounds/ 아래 녹음 파일을 decodeAudioData 로 재생한다. 합성음(오실레이터)은 하나도 쓰지 않는다.
    어떤 녹음의 몇 초 구간을 어떻게 다듬었는지는 sounds/CREDITS.md 에 적어 두었다. */
 var SFX_KEY='bgs.booknook.sfx.v1';
-var SFX_FILES={lift:'sounds/book-lift.wav',drop:'sounds/book-place.wav',open:'sounds/book-open.wav',page:'sounds/book-page-turn.wav'};
+/* 서재 → 책 열기(open)도 장 넘김과 같은 녹음(book-page-turn.wav)을 쓴다 — 사용자 요청 */
+var SFX_FILES={lift:'sounds/book-lift.wav',drop:'sounds/book-place.wav',open:'sounds/book-page-turn.wav',page:'sounds/book-page-turn.wav'};
 /* 파일 피크는 다듬을 때 이미 맞춰 두었고, 여기서는 '얼마나 크게 들릴지'만 조절한다 */
 var SFX_MIX={lift:0.60,drop:1.00,open:1.00,page:1.00};
 var SFX={on:true,ctx:null,buf:{},loading:false,loaded:false,fail:0,
@@ -788,7 +791,7 @@ function seedState(){
     {id:'seed-n2',title:'기록 & 책장 넘기기',date:'',page:'',chapterId:'seed-c2',
      body:'· [목차]에 장을 추가하고 ↑ ↓ 로 순서를 바꿔요. 장을 필사 페이지에 연결하면 장 번호를 눌러 바로 넘어갑니다.\n· [내용] 탭에서 [페이지 추가]로 장을 더하고, 왼쪽 면에 제목·날짜·목차, 오른쪽 면에 필사와 메모를 적어요.\n· 넘기기: [‹ 이전]·[다음 ›] 버튼, 책 모서리 클릭, 키보드 ← →.\n· 상단 스피커 버튼으로 책을 집어올리고 펼칠 때 나는 효과음을 켜고 꺼요.'},
     {id:'seed-n3',title:'저장 & 백업 안내',date:'',page:'',chapterId:'seed-c3',
-     body:'· 별도 로그인이 없어요. 모든 기록은 이 브라우저(기기)에만 저장됩니다.\n· 기기를 바꾸거나 브라우저를 정리하기 전에는 오른쪽 위 [⋯ → JSON으로 내보내기]로 서재 전체를 파일 하나로 백업해 두세요. 새 기기에서는 [JSON 가져오기]로 그대로 불러옵니다.\n· 이 설명서가 필요 없으면 책을 펼친 뒤 [이 책 서재에서 빼기]를 누르면 돼요.'}
+     body:'· 별도 로그인이 없어요. 모든 기록은 이 브라우저(기기)에만 저장됩니다.\n· 기기를 바꾸거나 브라우저를 정리하기 전에는 오른쪽 위 [⋯ → JSON으로 내보내기]로 서재 전체를 파일 하나로 백업해 두세요. 새 기기에서는 [JSON 가져오기]로 그대로 불러옵니다.\n· 이 설명서가 필요 없으면 책을 펼친 뒤 [이 책 서재에서 빼기]를 누르면 돼요.\n\n방구석 작업실 드림 · 감사합니다.'}
   ];
   var C=[
     {id:'seed-c1',title:'시작하기 & 책 꽂기',page:'',noteId:'seed-n1'},
@@ -797,6 +800,7 @@ function seedState(){
   ];
   var b=nBook({
     id:'seed-book', title:'방구석 서재 사용설명서', author:'방구석 작업실', publisher:'방구석 작업실',
+    publishedAt:'2026.11.28',
     category:'안내', status:'done', color:'#CBD6CC',
     reason:'방구석 작업실에서 만든 나만의 작은 독서 기록장입니다. 읽은 책과 문장을 차곡차곡 쌓아 보세요.',
     chapters:C, notes:N
@@ -1341,7 +1345,8 @@ function blankFace(b){
   +'</div>';
 }
 function noteFace(b,n,idx){
-  return '<div class="pvhead"><span class="pvlbl">필사</span><span class="pvst">'+pad2(idx+1)+'</span></div>'
+  var bt=b.title||'제목 없는 책';
+  return '<div class="pvhead"><span class="pvlbl runtitle" title="'+esc(bt)+'">'+esc(bt)+'</span><span class="pvst">'+pad2(idx+1)+'</span></div>'
     +'<div class="phead">'
       +'<input class="ptitle" data-nf="title" value="'+esc(n.title)+'" placeholder="제목을 붙여 보세요" aria-label="이 페이지 제목">'
       +'<input class="pdate" type="date" data-nf="date" value="'+dateVal(n.date)+'" aria-label="날짜">'
@@ -1590,6 +1595,8 @@ function syncTitle(b){
   var ct=$('#crumbTitle'); if(ct) ct.textContent=b.title||'제목 없는 책';
   var mt=$('#matteTitle'); if(mt) mt.textContent=b.title||'제목 없는 책';
   var t=$('.bv-crumb .t'); if(t) t.setAttribute('title',b.title||'');
+  var rt=document.querySelectorAll('.face.page .pvlbl.runtitle');
+  for(var i=0;i<rt.length;i++){ rt[i].textContent=b.title||'제목 없는 책'; rt[i].setAttribute('title',b.title||''); }
 }
 function onChange(e){
   var el=e.target, b=curBook();
