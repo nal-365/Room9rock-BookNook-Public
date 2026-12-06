@@ -2092,7 +2092,7 @@ function cloudBoot(){
   if(cloud.auth.getRedirectResult){
     try{ cloud.auth.getRedirectResult().then(function(){},function(err){ toast(authMsg(err)); }); }catch(e){}
   }
-  window.addEventListener("online",function(){ if(cloud.user&&cloud.mode==="offline"){ cloud.mode="synced"; renderSyncChip(); } });
+  window.addEventListener("online",function(){ if(cloud.user&&cloud.mode==="offline") cloudLoad(); });
   window.addEventListener("offline",function(){ if(cloud.user){ cloud.mode="offline"; renderSyncChip(); } });
 }
 
