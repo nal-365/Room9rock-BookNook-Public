@@ -26,11 +26,9 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="preconnect" href="https://accounts.google.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Noto+Serif+KR:wght@400;600&display=swap">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.css">
-<script defer src="https://www.gstatic.com/firebasejs/13.4.0/firebase-app-compat.js" crossorigin="anonymous"></script>
-<script defer src="https://www.gstatic.com/firebasejs/13.4.0/firebase-auth-compat.js" crossorigin="anonymous"></script>
-<script defer src="https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore-compat.js" crossorigin="anonymous"></script>
 <style>
 /* ============================================================
    방구석 서재 — 나의 서재 + 필사노트 (단일 HTML)
@@ -110,11 +108,12 @@ img{-webkit-user-drag:none}
 .sfxbtn.off{color:var(--mute2)}
 .sfxbtn svg{display:block}
 
-/* ---------- 동기화 칩 (Google 로그인 · 클라우드 동기화) ---------- */
+/* ---------- 동기화 칩 (Google Drive 저장 · 불러오기) ---------- */
 .syncbtn{display:inline-flex;align-items:center;gap:7px;height:34px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:var(--card);font-size:12px;color:var(--ink2);white-space:nowrap;transition:border-color .16s,background .16s}
 .syncbtn:hover{border-color:var(--line3);background:#FCFBF8}
 .syncbtn .sd{width:6px;height:6px;border-radius:50%;background:#B9C4BD;flex:0 0 auto}
 .syncbtn .gmark{display:grid;place-items:center;width:15px;height:15px;border-radius:50%;background:var(--sage);color:var(--sageink);font-size:10px;font-weight:700;font-family:var(--sans);flex:0 0 auto}
+.menupop .gmark{display:grid;place-items:center;width:16px;height:16px;border-radius:50%;background:var(--sage);color:var(--sageink);font-size:10px;font-weight:700;flex:0 0 auto}
 
 /* ---------- 공통 ---------- */
 main{max-width:1380px;margin:0 auto;padding:22px 22px 48px}
@@ -563,7 +562,7 @@ body{padding-bottom:24px}
       <button class="fpill" data-filter="want"><span class="dotx" style="background:var(--want)"></span>읽고 싶은 <span class="cnt" data-cnt="want">0</span></button>
     </div>
     <div class="spacer"></div>
-    <button class="syncbtn" id="syncBtn" type="button" aria-haspopup="menu" aria-label="Google 로그인"></button>
+    <button class="syncbtn" id="syncBtn" type="button" aria-haspopup="menu" aria-label="Google Drive 연결"></button>
     <div class="appbar-actions">
       <button class="iconbtn sfxbtn" id="sfxBtn" type="button" aria-label="효과음 끄기" aria-pressed="true" title="효과음 켜짐"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M2.9 6.1h2.2L8.3 3.7v8.6L5.1 9.9H2.9z" stroke="currentColor" stroke-width="1.25" stroke-linejoin="round"/><path d="M10.5 5.7a3.2 3.2 0 0 1 0 4.6M12.2 4.1a5.5 5.5 0 0 1 0 7.8" stroke="currentColor" stroke-width="1.25" stroke-linecap="round"/></svg></button>
       <button class="primary" id="addBook" type="button">+ 새 책 추가</button>
@@ -602,12 +601,12 @@ body{padding-bottom:24px}
 <div id="toast" class="toast" hidden></div>
 <input type="file" id="importFile" accept="application/json,.json" hidden>
 
-<div class="madeby"><span>Made by <b>방구석 작업실</b></span><span>·</span><span>브라우저 저장 · Google 동기화 선택</span></div>
+<div class="madeby"><span>Made by <b>방구석 작업실</b></span><span>·</span><span>브라우저 저장 · Google Drive 선택</span></div>
 
 <script>
 /* ============================================================
-   방구석 서재
-   1) 저장소·상태  2) 서재(책장)  3) 책 뷰  4) 메뉴 · 모달 · JSON  5) 시작
+   방구석 서재 / 배포용 독서노트
+   1) 저장소·상태  2) 서재(책장)  3) 책 뷰  4) Google Drive 저장·불러오기  5) 메뉴·모달·JSON  6) 시작
    ============================================================ */
 'use strict';
 (function(){
@@ -947,7 +946,7 @@ function seedState(){
     {id:'seed-n2',title:'기록 & 책장 넘기기',date:'',page:'',chapterId:'seed-c2',
      body:'· [목차]에 장을 적으면 그 아래로 들어가는 페이지가 그 장에 자동으로 묶여요. 장 번호나 p. 3 쪽수를 누르면 그 장의 첫 페이지로 넘어갑니다.\n· 장 왼쪽의 ⋮⋮를 끌어 올리고 내리면, 그 장의 페이지와 함께 목차 순서가 바뀌어요.\n· [내용] 탭의 [페이지 추가]는 지금 보고 있는 장의 바로 다음 페이지를 만들고, 장마다 있는 [+ 페이지]는 그 장의 끝에 이어 붙여요.\n· 넘기기: [‹ 이전]·[다음 ›] 버튼, 책 모서리 클릭, 키보드 ← →.\n· 상단 스피커 버튼으로 책을 집어올리고 펼칠 때 나는 효과음을 켜고 꺼요.'},
     {id:'seed-n3',title:'저장 & 백업 안내',date:'',page:'',chapterId:'seed-c3',
-     body:'· 로그인하지 않아도 모든 기록은 이 브라우저(기기)에만 저장됩니다. 상단 [G 로그인]을 누르면 Google 계정으로 서재를 클라우드에 저장해 다른 기기에서도 이어 쓸 수 있어요.\n· 기기를 바꾸거나 브라우저를 정리하기 전에는 오른쪽 위 [⋯ → JSON으로 내보내기]로 서재 전체를 파일 하나로 백업해 두세요. 새 기기에서는 [JSON 가져오기]로 그대로 불러옵니다.\n· 이 설명서가 필요 없으면 책을 펼친 뒤 [이 책 서재에서 빼기]를 누르면 돼요.\n\n방구석 작업실 드림 · 감사합니다.'}
+     body:'· 연결하지 않아도 모든 기록은 이 브라우저(기기)에만 저장됩니다. 상단 [G Drive 연결]을 누르면 내 Google Drive에 서재 파일 하나를 저장해 다른 기기에서도 이어 쓸 수 있어요.\n· 기기를 바꾸거나 브라우저를 정리하기 전에는 오른쪽 위 [⋯ → JSON으로 내보내기]로 서재 전체를 파일 하나로 백업해 두세요. 새 기기에서는 [JSON 가져오기]로 그대로 불러옵니다.\n· 이 설명서가 필요 없으면 책을 펼친 뒤 [이 책 서재에서 빼기]를 누르면 돼요.\n\n방구석 작업실 드림 · 감사합니다.'}
   ];
   var C=[
     {id:'seed-c1',title:'시작하기 & 책 꽂기',page:''},
@@ -991,7 +990,7 @@ function saveNow(){
     setSaveState('error');
     toast('기기 저장 공간이 부족해요. JSON으로 내보내 두세요.');
   }
-  cloudLocalChanged();
+  driveLocalChanged();
 }
 function touch(){
   S.updatedAt=nowISO();
@@ -1861,259 +1860,509 @@ function onChange(e){
 }
 
 /* ============================================================
-   4) Google 로그인 · 클라우드 동기화 (선택)
-   - 로그인하지 않아도 서재는 이 브라우저(localStorage)에 그대로 저장된다.
-   - 로그인한 사용자의 서재만 public_booknook/{uid} 문서 하나에 오간다.
-     다른 앱·다른 사용자의 기록과는 문서 경로가 겹치지 않는다.
-   - Firestore 규칙이 아직 public_booknook/{uid}를 열어 주지 않으면 권한 오류를
-     조용히 삼키고 기기 저장으로 계속 동작한다(콘솔 에러 없음).
+   4) Google Drive 저장 · 불러오기 (선택)
+   - 연결하지 않아도 서재는 이 브라우저(localStorage)에 그대로 저장된다.
+   - Google Identity Services 로 drive.file 범위 토큰만 받아,
+     내 Google Drive 에 room9rock-booknook-public.json 파일 하나를 만들고 덮어쓴다.
+     (이 앱이 만든 그 파일만 다루고, 다른 드라이브 파일은 읽지도 쓰지도 않는다)
+   - 연결할 때 Drive 파일과 이 기기 서재를 비교해 더 최신이거나
+     비어 있지 않은 쪽을 남긴다. 기본 사용설명서만 있는 상태는 '빈 서재'로 본다.
    ============================================================ */
-var FB_CONFIG={
-  apiKey:"AIzaSyCkQ0DBbl1q-YTr5GSH0SG_FbJgRW0Nn6g",
-  authDomain:"room9rock-planner.firebaseapp.com",
-  projectId:"room9rock-planner",
-  storageBucket:"room9rock-planner.firebasestorage.app",
-  messagingSenderId:"634990322785",
-  appId:"1:634990322785:web:c953af4a2417c9390a3620"
-};
-var cloud={user:null,auth:null,db:null,ref:null,unsub:null,applying:false,timer:null,mode:"local",booted:false,clientId:"bn"+Math.random().toString(36).slice(2,10),quiet:false,warned:false};
 
-function syncDetail(){
-  if(!cloud.user) return "이 브라우저에만 저장하고 있어요.";
-  if(cloud.mode==="synced") return "클라우드에 동기화됨";
-  if(cloud.mode==="connecting") return "클라우드에 연결하는 중…";
-  if(cloud.mode==="denied") return "클라우드 저장소 권한이 없어 기기에만 저장 중";
-  if(cloud.mode==="offline") return "오프라인 — 기기에 저장 중";
-  if(cloud.mode==="large") return "서재가 커서 기기에만 저장 중";
-  if(cloud.mode==="error") return "클라우드에 잠시 저장하지 못했어요 — 기기에 저장 중";
-  return "기기에 저장";
+/* 구글 클라우드 콘솔 → 사용자 인증 정보 → OAuth 클라이언트 ID(웹 애플리케이션)를
+   아래 따옴표 안에 넣으면 상단 'G Drive 연결'이 바로 동작한다.
+   비어 있으면 연결을 시작하지 않고 안내만 한다(아무 것도 보내지 않음). */
+var GOOGLE_CLIENT_ID="";
+
+var DRIVE_SCOPE="https://www.googleapis.com/auth/drive.file";
+var DRIVE_FILE="room9rock-booknook-public.json";
+var DRIVE_API="https://www.googleapis.com/drive/v3/files";
+var DRIVE_UP="https://www.googleapis.com/upload/drive/v3/files";
+var DRIVE_META_KEY="room9rock.booknook.public.drive.v1";
+var DRIVE_TOK_KEY="room9rock.booknook.public.drive.token.v1";
+var GIS_SRC="https://accounts.google.com/gsi/client";
+var DRIVE_DEBOUNCE=1200;     /* 입력이 멈추고 1.2초 뒤 저장 */
+var DRIVE_MIN_GAP=6000;      /* 자동 저장은 6초에 한 번까지만 */
+var DRIVE_TIMEOUT=20000;
+var DRIVE_MAX=8000000;       /* 이보다 큰 서재는 Drive에 올리지 않고 기기에만 둔다 */
+
+var drive={
+  booted:false, connected:false, token:"", exp:0, fileId:"", webLink:"", lastAt:0,
+  mode:"off", timer:null, running:false, again:false, applying:false,
+  warned:false, consent:false, client:null, gis:null,
+  clientId:"bn"+Math.random().toString(36).slice(2,10)
+};
+
+/* ---------- 파일 정보 · 토큰 보관 ---------- */
+function driveLoadMeta(){
+  try{
+    var m=JSON.parse(localStorage.getItem(DRIVE_META_KEY)||"null");
+    if(m&&typeof m==="object"){
+      if(m.fileId) drive.fileId=String(m.fileId);
+      if(m.lastAt) drive.lastAt=Number(m.lastAt)||0;
+      if(m.webLink) drive.webLink=String(m.webLink);
+      if(m.consent) drive.consent=true;
+    }
+  }catch(e){}
+}
+function driveSaveMeta(){
+  try{
+    localStorage.setItem(DRIVE_META_KEY,JSON.stringify({
+      fileId:drive.fileId, lastAt:drive.lastAt, webLink:drive.webLink, consent:drive.consent
+    }));
+  }catch(e){}
+}
+function driveTokenLoad(){
+  try{
+    var o=JSON.parse(sessionStorage.getItem(DRIVE_TOK_KEY)||"null");
+    if(o&&o.token&&o.exp&&o.exp>Date.now()){ drive.token=String(o.token); drive.exp=Number(o.exp); return true; }
+  }catch(e){}
+  return false;
+}
+function driveTokenPut(token,exp){
+  drive.token=token||""; drive.exp=exp||0;
+  try{
+    if(drive.token) sessionStorage.setItem(DRIVE_TOK_KEY,JSON.stringify({token:drive.token,exp:drive.exp}));
+    else sessionStorage.removeItem(DRIVE_TOK_KEY);
+  }catch(e){}
+}
+function driveTokenClear(){ driveTokenPut("",0); }
+
+/* ---------- 상단 칩 ---------- */
+function driveDetail(){
+  if(!drive.connected) return "이 브라우저에만 저장하고 있어요.";
+  if(drive.mode==="busy") return "Google Drive에 저장하는 중…";
+  if(drive.mode==="need") return "Drive 인증이 만료됐어요 — 다시 연결해 주세요.";
+  if(drive.mode==="setup") return "Google Cloud에서 Drive API를 켜야 해요.";
+  if(drive.mode==="error") return "Drive에 잠시 저장하지 못했어요 — 이 기기에는 저장됨.";
+  if(drive.lastAt) return "마지막 저장 "+hhmm(drive.lastAt)+" · "+DRIVE_FILE;
+  return "Google Drive에 연결됨 · "+DRIVE_FILE;
+}
+function driveChip(){
+  if(!drive.connected&&drive.mode!=="connecting") return {mark:true,label:"Drive 연결",dot:""};
+  if(drive.mode==="connecting") return {mark:false,label:"Drive 연결 중…",dot:"#C4A265"};
+  if(drive.mode==="busy") return {mark:false,label:"Drive 저장 중…",dot:"#C4A265"};
+  if(drive.mode==="need"||drive.mode==="error"||drive.mode==="setup") return {mark:false,label:"다시 연결",dot:"#B08C86"};
+  if(drive.lastAt) return {mark:false,label:"Drive 저장됨 "+hhmm(drive.lastAt),dot:"#6E8B7B"};
+  return {mark:false,label:"Drive 연결됨",dot:"#6E8B7B"};
 }
 function renderSyncChip(){
   var el=$("#syncBtn"); if(!el) return;
-  if(!cloud.user){
-    el.innerHTML='<span class="gmark">G</span><span class="lbl">로그인</span>';
-    el.title="Google 로그인하면 이 서재를 다른 기기에서도 이어 쓸 수 있어요.";
-    el.setAttribute("aria-label","Google 로그인");
+  var c=driveChip();
+  var mark=c.mark?'<span class="gmark">G</span>':'<span class="sd" style="background:'+c.dot+'"></span>';
+  el.innerHTML=mark+'<span class="lbl">'+esc(c.label)+'</span>';
+  el.title=driveDetail()+(drive.connected?" — 눌러서 Drive 메뉴":" — Google Drive 연결");
+  el.setAttribute("aria-label",(drive.connected?"Google Drive 상태: ":"")+c.label);
+}
+
+/* ---------- GIS(Google Identity Services) 불러오기 ---------- */
+function gisLoad(){
+  if(drive.gis) return drive.gis;
+  drive.gis=new Promise(function(resolve,reject){
+    if(window.google&&google.accounts&&google.accounts.oauth2&&google.accounts.oauth2.initTokenClient){ resolve(); return; }
+    var s=document.createElement("script");
+    var done=false;
+    s.src=GIS_SRC; s.async=true; s.defer=true;
+    s.onload=function(){ done=true; if(window.google&&google.accounts&&google.accounts.oauth2) resolve(); else reject(new Error("gis")); };
+    s.onerror=function(){ done=true; reject(new Error("gis-load")); };
+    document.head.appendChild(s);
+    setTimeout(function(){ if(!done) reject(new Error("gis-timeout")); },12000);
+  }).catch(function(e){ drive.gis=null; throw e; });
+  return drive.gis;
+}
+
+/* ---------- 연결 · 해제 ---------- */
+function driveConnect(){
+  if(!GOOGLE_CLIENT_ID){
+    toast("Google Drive 연결은 아직 준비 중이에요. 클라이언트 ID를 넣으면 바로 쓸 수 있어요.");
     return;
   }
-  var txt="기기에 저장", dot="#B9C4BD";
-  if(cloud.mode==="synced"){ txt="동기화됨"; dot="#6E8B7B"; }
-  else if(cloud.mode==="connecting"){ txt="연결 중…"; dot="#C4A265"; }
-  else if(cloud.mode==="denied"||cloud.mode==="large"||cloud.mode==="error"){ txt="기기 저장"; dot="#C4A265"; }
-  else if(cloud.mode==="offline"){ txt="오프라인"; dot="#B08C86"; }
-  el.innerHTML='<span class="sd" style="background:'+dot+'"></span><span class="lbl">'+esc(txt)+'</span>';
-  el.title=syncDetail()+" — 눌러서 동기화 메뉴";
-  el.setAttribute("aria-label","동기화 상태: "+txt);
-}
-function authMsg(err){
-  var c=String((err&&err.code)||"");
-  if(c==="auth/popup-closed-by-user") return "로그인 창을 닫았어요.";
-  if(c==="auth/unauthorized-domain") return "이 주소가 Firebase 승인 도메인에 없어요.";
-  if(c==="auth/operation-not-allowed") return "Google 로그인이 아직 켜져 있지 않아요.";
-  if(c==="auth/network-request-failed") return "네트워크 연결을 확인해 주세요.";
-  if(c==="auth/too-many-requests") return "시도가 너무 많았어요. 잠시 뒤에 다시 해 주세요.";
-  if(c==="auth/internal-error"||c==="auth/configuration-not-found") return "Firebase 로그인 설정이 아직 끝나지 않았어요.";
-  return "로그인하지 못했어요."+(c?" ("+c+")":"");
-}
-function cloudSignIn(silent){
-  silent=(silent===true);
-  if(location.protocol==="file:"){ toast("배포된 주소에서 열면 Google 로그인을 쓸 수 있어요."); return; }
-  if(!cloud.auth||typeof firebase==="undefined"||!firebase.auth){ toast("동기화 기능을 불러오지 못했어요. 인터넷 연결을 확인해 주세요."); return; }
-  var provider;
-  try{
-    provider=new firebase.auth.GoogleAuthProvider();
-    provider.setCustomParameters({prompt:silent?"":"select_account"});
-  }catch(e){ toast("지금은 로그인을 시작할 수 없어요."); return; }
-  cloud.mode="connecting"; renderSyncChip();
-  cloud.auth.signInWithPopup(provider).then(function(){},function(err){
-    var c=String((err&&err.code)||"");
-    if(c==="auth/popup-blocked"||c==="auth/operation-not-supported-in-this-environment"||c==="auth/cancelled-popup-request"){
-      try{ cloud.mode="connecting"; renderSyncChip(); cloud.auth.signInWithRedirect(provider); return; }catch(e){}
+  if(drive.mode==="connecting"&&drive.client) return;
+  drive.mode="connecting"; renderSyncChip();
+  gisLoad().then(function(){
+    var client=google.accounts.oauth2.initTokenClient({
+      client_id:GOOGLE_CLIENT_ID,
+      scope:DRIVE_SCOPE,
+      callback:function(resp){ driveOnToken(resp); },
+      error_callback:function(){ drive.mode="off"; renderSyncChip(); toast("Google Drive에 연결하지 못했어요."); }
+    });
+    drive.client=client;
+    try{
+      client.requestAccessToken(drive.consent?{}:{prompt:"consent"});
+    }catch(e){
+      drive.mode="off"; renderSyncChip();
+      toast("Google Drive 연결을 시작하지 못했어요.");
     }
-    cloud.mode=cloud.user?"synced":"local"; renderSyncChip(); toast(authMsg(err));
+  },function(){
+    drive.mode="off"; renderSyncChip();
+    toast("Google 연결 도구를 불러오지 못했어요. 인터넷 연결을 확인해 주세요.");
   });
 }
-function cloudSignOut(){
-  if(!cloud.auth) return;
-  cloud.auth.signOut().then(function(){},function(){ toast("로그아웃하지 못했어요. 잠시 후 다시 시도해 주세요."); });
-}
-function cloudAuthChanged(u){
-  var prev=cloud.user;
-  cloud.user=u||null;
-  if(!cloud.user){
-    detachCloud();
-    cloud.mode="local"; cloud.warned=false; renderSyncChip();
-    if(prev&&!cloud.quiet) toast("로그아웃했어요. 이 기기의 서재는 그대로 있어요.");
-    cloud.quiet=false;
+function driveOnToken(resp){
+  var tok=(resp&&resp.access_token)?String(resp.access_token):"";
+  if(!tok){
+    drive.mode="off"; renderSyncChip();
+    toast("Google Drive에 연결하지 못했어요.");
     return;
   }
-  if(prev&&prev.uid===cloud.user.uid&&cloud.ref){ renderSyncChip(); return; }
-  cloud.warned=false;
-  cloudLoad();
+  var secs=Number(resp.expires_in)>0?Number(resp.expires_in):3600;
+  driveTokenPut(tok,Date.now()+Math.max(60,secs-90)*1000);
+  drive.connected=true; drive.consent=true; driveSaveMeta();
+  drive.mode="busy"; renderSyncChip();
+  toast("Google Drive에 연결했어요.");
+  driveSync(false);
 }
-function detachCloud(){
-  if(cloud.unsub){ try{ cloud.unsub(); }catch(e){} }
-  cloud.unsub=null; cloud.ref=null;
-  if(cloud.timer){ clearTimeout(cloud.timer); cloud.timer=null; }
+function driveDisconnect(){
+  var tok=drive.token;
+  if(drive.timer){ clearTimeout(drive.timer); drive.timer=null; }
+  driveTokenClear();
+  drive.connected=false; drive.client=null; drive.mode="off";
+  drive.running=false; drive.again=false; drive.warned=false;
+  renderSyncChip();
+  if(tok&&window.google&&google.accounts&&google.accounts.oauth2&&google.accounts.oauth2.revoke){
+    try{ google.accounts.oauth2.revoke(tok,function(){}); }catch(e){}
+  }
+  toast("Google Drive 연결을 해제했어요. 이 기기의 서재는 그대로 있어요.");
 }
-function docRefFor(uid){
-  /* 공개용 서재는 public_booknook/{uid} 문서 하나만 쓴다. */
-  return cloud.db.collection("public_booknook").doc(uid);
+function driveNeed(manual){
+  drive.mode="need"; renderSyncChip();
+  if(manual){ driveConnect(); }
+  return Promise.resolve(false);
+}
+
+/* ---------- Drive REST ---------- */
+function driveFetch(url,opts,raw){
+  opts=opts||{};
+  var headers=opts.headers||{};
+  headers.Authorization="Bearer "+drive.token;
+  opts.headers=headers;
+  var timer=null;
+  var timeout=new Promise(function(ok,no){
+    timer=setTimeout(function(){ no({status:0,reason:"timeout",text:"timeout"}); },DRIVE_TIMEOUT);
+  });
+  return Promise.race([fetch(url,opts),timeout]).then(function(r){
+    clearTimeout(timer);
+    return r.text().then(function(txt){
+      if(r.ok){
+        if(raw) return txt;
+        try{ return txt?JSON.parse(txt):{}; }catch(e){ return {}; }
+      }
+      var reason="";
+      try{
+        var b=JSON.parse(txt);
+        reason=String(((b.error||{}).errors||[{}])[0].reason||(b.error||{}).status||"");
+      }catch(e){}
+      throw {status:r.status,reason:reason,text:String(txt||"").slice(0,300)};
+    });
+  },function(e){
+    clearTimeout(timer);
+    if(e&&e.status!==undefined) throw e;
+    throw {status:0,reason:"network",text:String((e&&e.message)||e||"network")};
+  });
+}
+function driveFindFile(){
+  var q=encodeURIComponent("name = '"+DRIVE_FILE+"' and trashed = false");
+  var fields=encodeURIComponent("files(id,name,modifiedTime,webViewLink)");
+  return driveFetch(DRIVE_API+"?q="+q+"&spaces=drive&pageSize=10&orderBy="+encodeURIComponent("modifiedTime desc")+"&fields="+fields,{method:"GET"})
+    .then(function(d){
+      var files=(d&&d.files)||[];
+      return files.length?{id:files[0].id,webViewLink:files[0].webViewLink||"",modifiedTime:files[0].modifiedTime||""}:null;
+    });
+}
+function drivePayload(){
+  return JSON.stringify({
+    app:APP, kind:"room9rock-booknook-public-drive", version:1,
+    savedAt:nowISO(), clientId:drive.clientId, state:S
+  });
+}
+function driveCreate(){
+  var payload=drivePayload();
+  var meta={name:DRIVE_FILE,mimeType:"application/json",description:"방구석 작업실 독서노트 서재 저장"};
+  var b="bgs"+Date.now()+Math.floor(Math.random()*1000);
+  var body="--"+b+"\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n"+JSON.stringify(meta)
+    +"\r\n--"+b+"\r\nContent-Type: application/json\r\n\r\n"+payload
+    +"\r\n--"+b+"--";
+  return driveFetch(DRIVE_UP+"?uploadType=multipart&fields="+encodeURIComponent("id,name,webViewLink"),{
+    method:"POST",
+    headers:{"Content-Type":"multipart/related; boundary="+b},
+    body:body
+  }).then(function(d){
+    if(!d||!d.id) throw {status:0,reason:"no-id"};
+    drive.fileId=d.id;
+    if(d.webViewLink) drive.webLink=d.webViewLink;
+    drive.lastAt=Date.now(); driveSaveMeta();
+    return {id:d.id,created:true,webViewLink:d.webViewLink||""};
+  });
+}
+function driveEnsureFile(){
+  if(drive.fileId) return Promise.resolve({id:drive.fileId,created:false,webViewLink:drive.webLink,modifiedTime:""});
+  return driveFindFile().then(function(f){
+    if(f){
+      drive.fileId=f.id;
+      if(f.webViewLink) drive.webLink=f.webViewLink;
+      driveSaveMeta();
+      return {id:f.id,created:false,webViewLink:f.webViewLink||"",modifiedTime:f.modifiedTime||""};
+    }
+    return driveCreate();
+  });
+}
+function drivePut(id){
+  var payload;
+  try{ payload=drivePayload(); }catch(e){ return Promise.reject({status:0,reason:"serialize"}); }
+  var fields=encodeURIComponent("id,modifiedTime,webViewLink");
+  return driveFetch(DRIVE_UP+"/"+encodeURIComponent(id)+"?uploadType=media&fields="+fields,
+    {method:"PATCH",headers:{"Content-Type":"application/json"},body:payload});
+}
+function driveDownload(id){
+  return driveFetch(DRIVE_API+"/"+encodeURIComponent(id)+"?alt=media&fields=id",{method:"GET"},true);
+}
+function driveParse(txt){
+  if(!txt) return null;
+  var o=null;
+  try{ o=(typeof txt==="string")?JSON.parse(txt):txt; }catch(e){ return null; }
+  if(!o||typeof o!=="object") return null;
+  var st=(o.state&&typeof o.state==="object")?o.state:(Array.isArray(o.books)?o:null);
+  if(!st&&typeof o.stateJson==="string"){
+    try{ st=JSON.parse(o.stateJson); }catch(e){ st=null; }
+  }
+  if(!st||!Array.isArray(st.books)) return null;
+  return normalize(st);
+}
+
+/* ---------- 상태 · 병합 ---------- */
+function driveBegin(){
+  if(drive.running){ drive.again=true; return false; }
+  drive.running=true; drive.mode="busy"; renderSyncChip(); return true;
+}
+function driveOversize(){
+  try{ return JSON.stringify(S).length>DRIVE_MAX; }catch(e){ return false; }
 }
 function localPristine(){
-  return !S.books.length || (S.books.length===1 && S.books[0].id==="seed-book");
+  return !S.books.length || (S.books.length===1&&S.books[0].id==="seed-book");
 }
-function cloudLoad(){
-  var u=cloud.user; if(!u||!cloud.db) return;
-  var ref=docRefFor(u.uid);
-  cloud.ref=ref; cloud.mode="connecting"; renderSyncChip();
-  ref.get({source:"server"}).then(function(snap){
-    if(!cloud.user||cloud.user.uid!==u.uid) return;
-    var data=snap&&snap.exists?snap.data():null;
-    var remote=data?cloudParse(data):null;
-    var remoteHas=!!(remote&&remote.books&&remote.books.length);
-    var localHas=!!(S.books&&S.books.length);
-    var localAt=Date.parse(S.savedAt||"")||0, remoteAt=remote?(Date.parse(remote.savedAt||"")||0):0;
-    var remotePristine=remoteHas&&remote.books.length===1&&remote.books[0].id==="seed-book";
-    var takeRemote=false;
-    /* 비어 있지 않은 쪽 · 더 최신인 쪽을 남긴다. 기본 설명서만 있는 상태는 '빈 서재'로 본다. */
-    if(remoteHas){
-      if(!localHas) takeRemote=remoteAt>localAt;
-      else if(localPristine()&&!remotePristine) takeRemote=true;
-      else if(remotePristine&&!localPristine()) takeRemote=false;
-      else takeRemote=remoteAt>localAt;
-    }
-    if(takeRemote){
-      cloudApplyRemote(remote);
-      toast("다른 기기에 저장된 서재를 불러왔어요.");
-    }else{
-      return cloudPush();
-    }
-  }).then(function(){
-    if(!cloud.user) return;
-    if(cloud.mode!=="denied"&&cloud.mode!=="large"&&cloud.mode!=="offline"&&cloud.mode!=="error") cloud.mode="synced";
-    renderSyncChip();
-    cloudAttach();
-  },function(err){ cloudError(err); });
+function driveTakeRemote(remote){
+  if(!remote||!remote.books||!remote.books.length) return false;
+  var localHas=!!(S&&S.books&&S.books.length);
+  var localAt=Date.parse(S.savedAt||"")||0;
+  var remoteAt=Date.parse(remote.savedAt||"")||0;
+  var remotePristine=remote.books.length===1&&remote.books[0].id==="seed-book";
+  if(!localHas) return true;
+  if(localPristine()&&!remotePristine) return true;
+  if(remotePristine&&!localPristine()) return false;
+  return remoteAt>localAt;
 }
-function cloudParse(d){
-  if(!d) return null;
+/* 같다고 볼 내용만 추린다 — normalize 가 새로 채우는 createdAt 같은 값은 빼고 비교 */
+function driveBookKey(b){
+  return JSON.stringify({id:b.id,title:b.title,author:b.author,publisher:b.publisher,publishedAt:b.publishedAt,
+    category:b.category,startedAt:b.startedAt,finishedAt:b.finishedAt,status:b.status,reason:b.reason,
+    color:b.color,cover:b.cover,chapters:b.chapters,notes:b.notes});
+}
+function driveSameBooks(st){
   try{
-    if(typeof d.stateJson==="string"&&d.stateJson){
-      var o=JSON.parse(d.stateJson);
-      if(o&&typeof o==="object") return normalize(o);
+    if(!st||!st.books||st.books.length!==S.books.length) return false;
+    for(var i=0;i<st.books.length;i++){
+      if(driveBookKey(st.books[i])!==driveBookKey(S.books[i])) return false;
     }
-  }catch(e){}
-  return null;
-}
-function cloudPush(){
-  if(!cloud.user||!cloud.ref||cloud.applying) return Promise.resolve(false);
-  if(cloud.mode==="denied"||cloud.mode==="large") return Promise.resolve(false);
-  var json;
-  try{ json=JSON.stringify(S); }catch(e){ return Promise.resolve(false); }
-  if(json.length>900000){
-    cloud.mode="large"; renderSyncChip();
-    if(!cloud.warned){ cloud.warned=true; toast("서재 사진이 많아 클라우드에는 저장하지 못했어요. 기기에는 그대로 저장돼요."); }
-    return Promise.resolve(false);
-  }
-  var payload={
-    stateJson:json,
-    updatedAt:firebase.firestore.FieldValue.serverTimestamp(),
-    updatedAtClient:nowISO(),
-    clientId:cloud.clientId,
-    app:"room9rock-booknook-public/1"
-  };
-  return cloud.ref.set(payload).then(function(){
-    if(cloud.mode!=="denied"){ cloud.mode="synced"; renderSyncChip(); }
     return true;
-  },function(err){ cloudError(err); return false; });
+  }catch(e){ return false; }
 }
-function cloudAttach(){
-  if(cloud.unsub){ try{ cloud.unsub(); }catch(e){} }
-  cloud.unsub=null;
-  if(!cloud.ref||cloud.mode==="denied") return;
-  cloud.unsub=cloud.ref.onSnapshot(function(snap){
-    if(!snap||!snap.exists) return;
-    var d=snap.data()||{};
-    if(d.clientId&&d.clientId===cloud.clientId) return;
-    var st=cloudParse(d);
-    if(!st) return;
-    var localAt=Date.parse(S.savedAt||"")||0, remoteAt=Date.parse(st.savedAt||"")||0;
-    if(remoteAt>localAt) cloudApplyRemote(st);
-    if(!snap.metadata||!snap.metadata.fromCache){ cloud.mode="synced"; renderSyncChip(); }
-  },function(err){ cloudError(err); });
-}
-function cloudLocalChanged(){
-  if(!cloud.user||!cloud.ref||cloud.applying) return;
-  if(cloud.mode==="denied"||cloud.mode==="large") return;
-  if(cloud.timer) clearTimeout(cloud.timer);
-  cloud.timer=setTimeout(function(){ cloud.timer=null; cloudPush(); },1200);
-}
-function cloudApplyRemote(st){
-  cloud.applying=true;
+function driveApplyRemote(st){
+  drive.applying=true;
   try{
     S=normalize(st);
     localStorage.setItem(K,JSON.stringify(S));
     if(saveTimer){ clearTimeout(saveTimer); saveTimer=null; }
+    ui.openId=curBook()?ui.openId:null;
     renderAll();
   }catch(e){}
-  cloud.applying=false;
+  drive.applying=false;
 }
-function cloudIsDenied(err){
-  if(!err) return false;
-  var code=String(err.code||""), msg=String(err.message||"");
-  if(!/permission-denied|PERMISSION_DENIED/i.test(code)) return false;
-  if(/has not been used|is disabled|SERVICE_DISABLED|not been enabled/i.test(msg)) return false;
-  return true;
-}
-function cloudError(err){
-  var code=String((err&&err.code)||""), msg=String((err&&err.message)||"");
-  if(cloudIsDenied(err)){
-    cloud.mode="denied"; renderSyncChip();
-    if(!cloud.warned){ cloud.warned=true; toast("지금은 클라우드 동기화를 쓸 수 없어 기기에 저장할게요. 기록은 그대로 남아요."); }
+function driveFail(err,manual){
+  var st=(err&&err.status)||0;
+  drive.lastError={status:st,reason:String((err&&err.reason)||""),text:String((err&&err.text)||"").slice(0,200)};
+  var reason=String((err&&err.reason)||"");
+  var text=String((err&&err.text)||"");
+  if(st===401){
+    driveTokenClear();
+    drive.mode="need"; renderSyncChip();
+    if(manual) toast("Drive 인증이 만료됐어요. '다시 연결'을 눌러 주세요.");
     return;
   }
-  if(/unavailable/i.test(code)||/failed-precondition/i.test(code)||/has not been used|is disabled|SERVICE_DISABLED|not been enabled/i.test(msg)){
-    cloud.mode="offline"; renderSyncChip(); return;
+  if(st===403&&/accessNotConfigured|SERVICE_DISABLED|has not been used|not been enabled/i.test(reason+text)){
+    drive.mode="setup"; renderSyncChip();
+    if(!drive.warned){ drive.warned=true; toast("Google Cloud에서 Drive API를 먼저 켜야 해요."); }
+    return;
   }
-  cloud.mode="error"; renderSyncChip();
-}
-function cloudBoot(){
-  if(cloud.booted) return;
-  cloud.booted=true;
-  if(typeof firebase==="undefined"||!firebase.initializeApp){ renderSyncChip(); return; }
-  try{
-    if(!firebase.apps||!firebase.apps.length) firebase.initializeApp(FB_CONFIG);
-    cloud.auth=firebase.auth();
-    cloud.db=firebase.firestore();
-  }catch(e){ renderSyncChip(); return; }
-  try{ cloud.auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL); }catch(e){}
-  cloud.auth.onAuthStateChanged(cloudAuthChanged);
-  if(cloud.auth.getRedirectResult){
-    try{ cloud.auth.getRedirectResult().then(function(){},function(err){ toast(authMsg(err)); }); }catch(e){}
+  drive.mode="error"; renderSyncChip();
+  if(manual||!drive.warned){
+    drive.warned=true;
+    toast("Drive에 저장하지 못했어요 — 이 기기에는 그대로 저장돼요.");
   }
-  window.addEventListener("online",function(){ if(cloud.user&&cloud.mode==="offline") cloudLoad(); });
-  window.addEventListener("offline",function(){ if(cloud.user){ cloud.mode="offline"; renderSyncChip(); } });
 }
 
+/* ---------- 백업 · 불러오기 · 동기화 ---------- */
+function driveBackup(manual,retried){
+  if(!drive.token) return driveNeed(manual);
+  if(driveOversize()){
+    drive.mode=drive.lastAt?"synced":"off";
+    renderSyncChip();
+    if(manual||!drive.warned){
+      drive.warned=true;
+      toast("서재 사진이 많아 Drive에는 저장하지 못했어요. 기기에는 그대로 저장돼요.");
+    }
+    return Promise.resolve(false);
+  }
+  if(!driveBegin()) return Promise.resolve(false);
+  return driveEnsureFile().then(function(f){
+    return drivePut(f.id).then(function(r){
+      drive.fileId=f.id;
+      if(r&&r.webViewLink) drive.webLink=r.webViewLink;
+      else if(f.webViewLink) drive.webLink=f.webViewLink;
+      drive.lastAt=Date.now(); driveSaveMeta();
+      drive.running=false; drive.mode="synced"; renderSyncChip();
+      if(drive.again){ drive.again=false; driveSchedule(900); }
+      if(manual) toast("Google Drive에 저장했어요 · "+hhmm(drive.lastAt));
+      return true;
+    });
+  }).catch(function(err){
+    drive.running=false;
+    if(err&&err.status===404&&!retried){
+      drive.fileId=""; driveSaveMeta();
+      return driveBackup(manual,true);
+    }
+    driveFail(err,manual);
+    return false;
+  });
+}
+function driveSync(manual){
+  if(!drive.token) return driveNeed(manual);
+  if(!driveBegin()) return Promise.resolve(false);
+  return driveEnsureFile().then(function(f){
+    if(f.created){
+      /* Drive에 파일이 없어서 이 기기 서재로 방금 만들었다 — 그대로 두면 된다 */
+      drive.running=false; drive.mode="synced"; renderSyncChip();
+      if(drive.again){ drive.again=false; driveSchedule(900); }
+      return true;
+    }
+    return driveDownload(f.id).then(function(txt){
+      var remote=driveParse(txt);
+      if(remote&&driveTakeRemote(remote)){
+        driveApplyRemote(remote);
+        drive.lastAt=Date.parse(f.modifiedTime||"")||Date.now();
+        driveSaveMeta();
+        drive.running=false; drive.mode="synced"; renderSyncChip();
+        if(drive.again){ drive.again=false; }
+        toast("Google Drive에 저장된 서재를 불러왔어요.");
+        return true;
+      }
+      if(remote&&driveSameBooks(remote)){
+        /* 내용이 이미 같으면 다시 올리지 않는다 */
+        drive.lastAt=Date.parse(f.modifiedTime||"")||drive.lastAt;
+        driveSaveMeta();
+        drive.running=false; drive.mode="synced"; renderSyncChip();
+        return true;
+      }
+      drive.running=false;
+      return driveBackup(false);
+    });
+  }).catch(function(err){
+    drive.running=false;
+    if(err&&err.status===404){
+      drive.fileId=""; driveSaveMeta();
+      return driveBackup(manual,false);
+    }
+    driveFail(err,manual);
+    return false;
+  });
+}
+function drivePull(manual){
+  if(!drive.token) return driveNeed(true);
+  if(!driveBegin()) return Promise.resolve(false);
+  return driveEnsureFile().then(function(f){
+    return driveDownload(f.id).then(function(txt){
+      var remote=driveParse(txt);
+      if(!remote) throw {status:0,reason:"empty"};
+      driveApplyRemote(remote);
+      if(f.modifiedTime) drive.lastAt=Date.parse(f.modifiedTime)||drive.lastAt;
+      drive.running=false; drive.mode="synced"; renderSyncChip();
+      toast("Google Drive에 저장된 서재를 불러왔어요.");
+      return true;
+    });
+  }).catch(function(err){
+    drive.running=false;
+    if(err&&err.status===404){
+      drive.mode="synced"; renderSyncChip();
+      toast("Drive에 저장된 서재가 아직 없어요.");
+      return false;
+    }
+    driveFail(err,manual);
+    return false;
+  });
+}
+function driveSchedule(delay){
+  if(!drive.connected||!drive.token) return;
+  if(drive.mode==="setup") return;
+  var wait=Math.max(0,delay||0);
+  var gap=DRIVE_MIN_GAP-(Date.now()-drive.lastAt);
+  if(gap>wait) wait=gap;
+  if(drive.timer) clearTimeout(drive.timer);
+  drive.timer=setTimeout(function(){ drive.timer=null; driveBackup(false); },wait);
+}
+function driveLocalChanged(){
+  if(!drive.connected||!drive.token||drive.applying) return;
+  if(drive.mode==="setup") return;
+  driveSchedule(DRIVE_DEBOUNCE);
+}
+function syncChipClick(){
+  if(!drive.connected){ driveConnect(); return; }
+  if(drive.mode==="need"||drive.mode==="connecting"){ driveConnect(); return; }
+  if(drive.mode==="error"||drive.mode==="setup"){ driveBackup(true); return; }
+  toggleMenu($("#syncBtn"));
+}
+function driveBoot(){
+  if(drive.booted) return;
+  drive.booted=true;
+  driveLoadMeta();
+  /* 클라이언트 ID가 준비돼 있으면 GIS 스크립트를 미리 받아 둔다 —
+     'Drive 연결'을 누른 그 순간 토큰 요청이 바로 시작되게(팝업 차단 방지) */
+  if(GOOGLE_CLIENT_ID){ gisLoad().catch(function(){}); }
+  if(driveTokenLoad()){
+    drive.connected=true;
+    drive.mode="synced";
+    renderSyncChip();
+    /* 이어서 Drive와 비교해 최신 쪽을 남긴다(덮어쓰지 않고 병합) */
+    if(drive.timer) clearTimeout(drive.timer);
+    drive.timer=setTimeout(function(){ drive.timer=null; driveSync(false); },700);
+  }else{
+    drive.mode="off";
+    renderSyncChip();
+  }
+  window.addEventListener("online",function(){
+    if(drive.connected&&drive.mode==="error") driveBackup(false);
+  });
+  window.addEventListener("offline",function(){
+    if(drive.connected&&drive.mode==="busy"){ drive.mode="error"; renderSyncChip(); }
+  });
+}
 /* ============================================================
    5) 메뉴 · 모달 · JSON · 시작
    ============================================================ */
 function openMenu(anchor){
   var el=$("#menupop"); if(!el||!anchor) return;
   var html="";
-  html+='<div class="mhead">동기화</div>';
-  if(!cloud.user){
-    html+='<button type="button" class="mitem" data-m="signin" role="menuitem"><span style="display:grid;place-items:center;width:16px;height:16px;border-radius:50%;background:var(--sage);color:var(--sageink);font-size:10px;font-weight:700">G</span>Google 로그인</button>';
-    html+='<div class="mstat">로그인하면 서재가 클라우드에 저장돼 다른 기기에서도 이어 써요. 로그인하지 않으면 이 브라우저에만 저장됩니다.</div>';
+  html+='<div class="mhead">Google Drive</div>';
+  if(!drive.connected){
+    html+='<button type="button" class="mitem" data-m="drive-connect" role="menuitem"><span class="gmark">G</span>Drive 연결</button>';
+    html+='<div class="mstat">연결하면 이 서재를 내 Google Drive에 <b>'+esc(DRIVE_FILE)+'</b> 파일 하나로 저장해 다른 기기에서도 이어 써요. 이 앱이 만든 그 파일만 다룹니다.</div>';
+    if(!GOOGLE_CLIENT_ID) html+='<div class="mstat">아직 연결 준비 중이에요 — 클라이언트 ID가 들어오면 바로 쓸 수 있어요.</div>';
   }else{
-    html+='<div class="mstat"><b>'+esc(cloud.user.email||"Google 계정")+'</b><br>'+esc(syncDetail())+'</div>';
-    if(cloud.mode==="denied"||cloud.mode==="error"||cloud.mode==="large"){
-      html+='<button type="button" class="mitem" data-m="resync" role="menuitem">동기화 다시 시도</button>';
-    }else{
-      html+='<button type="button" class="mitem" data-m="syncnow" role="menuitem">지금 동기화</button>';
+    html+='<div class="mstat"><b>내 Google Drive</b><br>'+esc(driveDetail())+'</div>';
+    if(drive.mode==="need"){
+      html+='<button type="button" class="mitem" data-m="drive-connect" role="menuitem">다시 연결</button>';
     }
-    html+='<button type="button" class="mitem" data-m="signout" role="menuitem">로그아웃</button>';
+    html+='<button type="button" class="mitem" data-m="drive-backup" role="menuitem">지금 백업</button>';
+    html+='<button type="button" class="mitem" data-m="drive-pull" role="menuitem">Drive에서 불러오기</button>';
+    html+='<button type="button" class="mitem" data-m="drive-off" role="menuitem">연결 해제</button>';
   }
   html+='<hr><div class="mhead">데이터</div>';
   html+='<button type="button" class="mitem" data-m="export" role="menuitem">JSON으로 내보내기</button>';
@@ -2140,10 +2389,14 @@ function toggleMenu(anchor){
 }
 function menuAction(m){
   closeMenu();
-  if(m==="signin") cloudSignIn(false);
-  else if(m==="syncnow"){ cloudPush().then(function(ok){ toast(ok?"클라우드에 동기화했어요.":"기기에 저장돼 있어요."); }); }
-  else if(m==="resync"){ cloud.warned=false; cloud.mode="connecting"; renderSyncChip(); cloudLoad(); }
-  else if(m==="signout") cloudSignOut();
+  if(m==="drive-connect") driveConnect();
+  else if(m==="drive-backup"){ drive.warned=false; driveBackup(true); }
+  else if(m==="drive-pull"){
+    ask("Drive에 저장된 서재로 바꿀까요?","Google Drive에 마지막으로 저장된 서재를 이 기기에 불러와요. 지금 이 기기의 서재는 그대로 덮어써져요.","불러오기").then(function(ok){
+      if(ok) drivePull(true);
+    });
+  }
+  else if(m==="drive-off") driveDisconnect();
   else if(m==="export") exportJSON();
   else if(m==="import"){ var f=$("#importFile"); if(f) f.click(); }
   else if(m==="help") openHelp();
@@ -2199,7 +2452,7 @@ function openHelp(){
     +'<section><h4>표지</h4><p>제목·저자·출판사·출간일·분야·읽기 시작/완독한 날·상태를 적고, 이 책을 고른 이유를 메모해요. 표지 사진을 올리면 자동으로 줄여 저장하고, 사진이 없으면 고른 <b>책등 색</b>으로 매트 표지가 만들어져요.</p></section>'
     +'<section><h4>목차</h4><p>장을 적으면 그 장에 들어가는 페이지가 목차 아래에 차례로 묶여요. 장 왼쪽의 <b>⋮⋮</b>를 끌어 올리고 내리면 장과 그 페이지가 함께 순서를 바꿔요. 장 번호나 <b>p. 3</b> 쪽수를 누르면 그 장의 첫 페이지로 넘어가고, <b>+ 페이지</b>로 장마다 페이지를 이어 붙여요.</p></section>'
     +'<section><h4>내용</h4><p>한 장씩 넘기며 제목·날짜와 자유 노트를 적어요. 페이지 위의 <b>01 · 장 제목</b>은 이 페이지가 자동으로 묶인 목차예요. <b>+ 페이지 추가</b>는 지금 장의 바로 다음 페이지를 만들고, <b>← →</b>로 페이지 순서 바꾸기(장 경계를 넘으면 그 장으로 옮겨져요), 페이지 삭제가 있어요.</p></section>'
-    +'<section><h4>저장</h4><p>모든 변경은 <b>이 브라우저</b>에 바로 저장돼요(입력이 멈추고 0.3초 뒤). 로그인하지 않으면 서버로 보내는 기록이 없어요. 상단 <b>G 로그인</b>을 누르면 Google 계정으로 서재를 클라우드에 저장해 다른 기기에서도 이어 쓸 수 있어요. 오른쪽 위 <b>⋯</b>에서 <b>JSON으로 내보내기</b>로 서재 전체를 파일 하나로 받아 두고, 다른 기기나 브라우저에서는 <b>JSON 가져오기</b>로 그대로 불러올 수 있어요.</p></section>'
+    +'<section><h4>저장</h4><p>모든 변경은 <b>이 브라우저</b>에 바로 저장돼요(입력이 멈추고 0.3초 뒤). 연결하지 않으면 서버로 보내는 기록이 없어요. 상단 <b>G Drive 연결</b>을 누르면 내 Google Drive에 이 서재 파일 하나(<b>'+esc(DRIVE_FILE)+'</b>)를 저장해 다른 기기에서도 이어 쓸 수 있어요. 오른쪽 위 <b>⋯</b>에서 <b>지금 백업 · Drive에서 불러오기 · 연결 해제</b>를 고를 수 있고, <b>JSON으로 내보내기</b>로 서재 전체를 파일 하나로 받아 두거나 <b>JSON 가져오기</b>로 그대로 불러올 수 있어요.</p></section>'
     +'<section><h4>알아 둘 점</h4><p>기록은 이 브라우저의 저장 공간에만 있어요. 브라우저 데이터를 지우면 서재도 함께 지워지니, 오래 모을 서재라면 가끔 <b>JSON으로 내보내기</b>로 백업해 두세요. 시크릿 창에서는 창을 닫으면 기록이 사라져요.</p></section>'
     +'</div>',
     [["닫기",null]]);
@@ -2253,7 +2506,7 @@ function onClick(e){
   if((el=t.closest("#addBook"))){ addBook(); return; }
   if((el=t.closest("#moreBtn"))){ toggleMenu(el); return; }
   if((el=t.closest("#sfxBtn"))){ sfxToggle(); return; }
-  if((el=t.closest("#syncBtn"))){ if(!cloud.user) cloudSignIn(false); else toggleMenu(el); return; }
+  if((el=t.closest("#syncBtn"))){ syncChipClick(); return; }
   if((el=t.closest("[data-m]"))){ menuAction(el.getAttribute("data-m")); return; }
   if((el=t.closest("#filters .fpill"))){ ui.filter=el.getAttribute("data-filter"); renderShelf(); return; }
   if((el=t.closest("[data-act]"))){ doAct(el.getAttribute("data-act")); return; }
@@ -2391,9 +2644,7 @@ function init(){
   }
   setSaveState("saved");
   renderSyncChip();
-  if(document.readyState==="complete") cloudBoot();
-  else window.addEventListener("load",cloudBoot);
-  setTimeout(function(){ if(!cloud.booted) cloudBoot(); },6000);
+  driveBoot();
 }
 if(document.readyState==="loading") document.addEventListener("DOMContentLoaded",init);
 else init();
@@ -2402,14 +2653,19 @@ else init();
 window.__booknook={
   state:function(){ return S; },
   ui:function(){ return {filter:ui.filter,q:ui.q,openId:ui.openId,tab:ui.tab,noteIdx:ui.noteIdx,pos:ui.pos}; },
-  cloud:function(){ return {mode:cloud.mode,uid:cloud.user?cloud.user.uid:null,email:cloud.user?cloud.user.email:null,booted:cloud.booted,clientId:cloud.clientId}; },
+  drive:function(){ return {mode:drive.mode,connected:drive.connected,fileId:drive.fileId,lastAt:drive.lastAt,booted:drive.booted,clientId:drive.clientId,clientIdConfigured:!!GOOGLE_CLIENT_ID,token:!!drive.token,lastError:drive.lastError||null}; },
   save:saveNow,
   sample:seedState,          /* 첫 방문 기본 책(사용설명서) 상태 — 확인용 */
   exportJSON:exportJSON,
   importJSON:importJSON,
   render:renderAll,
+  sync:function(){ return driveSync(false); },
+  backup:function(){ return driveBackup(true); },
+  pull:function(){ return drivePull(true); },
   test:{
-    setState:function(o){ S=normalize(o); saveNow(); renderAll(); }
+    setState:function(o){ S=normalize(o); saveNow(); renderAll(); },
+    setClientId:function(id){ GOOGLE_CLIENT_ID=String(id||""); renderSyncChip(); },
+    setToken:function(tok,ms){ driveTokenPut(tok,Date.now()+(ms||3600000)); drive.connected=true; drive.mode="synced"; renderSyncChip(); }
   }
 };
 
